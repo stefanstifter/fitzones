@@ -38,6 +38,27 @@ data/
   export/activities.csv written by fitzones export csv
 ```
 
+### From Garmin Connect
+
+Open an activity in Garmin Connect, choose "Export Original" and put the zip file into a folder as it is, for example `12345678901.zip` with `12345678901_ACTIVITY.fit` inside. Then sync that folder:
+
+```
+$ fitzones sync --source ~/garmin-zips --out data
+added    2026-01-01_1100_mountain_biking
+1 added, 0 updated, 0 unchanged, 0 skipped, 0 failed, 0 orphans
+```
+
+There is nothing to unpack or rename. The id is the local start date and time of the ride and its type, named as in Garmin Connect. The next ride is one more zip file in the same folder and one more `sync`; a ride that is there twice, zipped or not, counts once.
+
+### Ids
+
+- A file whose name already has the form `2026-01-01_1100_mountain_biking.fit` keeps its name as id. For every other file the id is built from its content.
+- An activity keeps its id once it is in the output folder, also when its file is renamed, moved or replaced by the zipped original.
+- If two rides lead to the same id, the second one gets `_2` appended.
+- The FIT file holds what the device knew. If you change the type in Garmin Connect afterwards, or the clock of the device was set to another time zone, the id differs from what Garmin Connect shows. Name the file yourself before the first sync if that matters.
+
+### Settings
+
 Source and output folder can also come from the environment (`FITZONES_SOURCE`, `FITZONES_OUT`) or from a `fitzones.toml` in the current folder. A command line option wins over the environment, the environment over the file.
 
 ```toml
@@ -51,7 +72,7 @@ jobs = 4
 | Command | Does |
 |---|---|
 | `fitzones sync --source DIR` | Converts new or changed files. `--force` converts everything again, `--dry-run` only reports, `--jobs N` sets the number of parallel conversions. |
-| `fitzones convert FILE.fit [-o FILE.json]` | Converts a single file to standard output or a file, without touching the index. |
+| `fitzones convert FILE [-o FILE.json]` | Converts a single `.fit` file, or a `.zip` archive with one FIT file inside, to standard output or a file, without touching the index. |
 | `fitzones list` | Lists converted activities. Filters: `--sport`, `--sub-sport`, `--since`, `--until`, `--has-power`, `--has-hr`, `--limit`. |
 | `fitzones show ID` | Shows one activity. `ID` may be a unique beginning of an id. With `--json` it prints the document without the time series; `--series` includes it. |
 | `fitzones export csv` | Writes one row per activity to `<out>/export/activities.csv` (`-o FILE`, or `-o -` for standard output). Filters: `--sport`, `--since`, `--until`. `--zones FILE` sets the zones, see below. |
@@ -70,7 +91,7 @@ One file per activity, with one top-level member per line, so the first lines sh
 
 | Member | Content |
 |---|---|
-| `schema_version`, `id`, `source` | Version, id (the file name without extension) and where the document came from, including the SHA-256 of the FIT file. |
+| `schema_version`, `id`, `source` | Version, id (see above) and where the document came from, including the SHA-256 of the FIT file. |
 | `activity` | Sport, start time (UTC and local), durations, distance, climbing. |
 | `devices` | Recorder, heart rate source (strap or wrist), power meter, all external sensors. |
 | `device_settings`, `device_summary` | What the device had configured (zones, FTP, max heart rate) and computed (averages, normalized power, its own time in zones), copied unchanged. |

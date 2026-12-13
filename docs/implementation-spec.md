@@ -1,6 +1,6 @@
-# How fitzones 2.0.0 works
+# How fitzones 2.1.0 works
 
-This document describes the behaviour of fitzones 2.0.0: what it reads, how it computes, what it writes, and why it is built that way. The README explains how to use it. When a change to the code alters something described here, this document changes with it.
+This document describes the behaviour of fitzones 2.1.0: what it reads, how it computes, what it writes, and why it is built that way. The README explains how to use it. When a change to the code alters something described here, this document changes with it.
 
 ## 1. Scope
 
@@ -34,6 +34,7 @@ src/fitzones/
   model.py             dataclasses shared by the modules
   timeline.py          timer intervals, pauses, sample durations, 1 Hz stream
   metrics.py           histograms, normalized power, best efforts, summary, flags
+  ids.py               activity type and id
   document.py          ParsedActivity + Metrics -> JSON document (dict)
   jsonio.py            deterministic writer, atomic write, reader
   schema.py            loads the schema, validates documents
@@ -63,7 +64,7 @@ In `fitzones/__init__.py`:
 
 | Constant | Value | Changes when |
 |---|---|---|
-| `__version__` | `"2.0.0"` | every release |
+| `__version__` | `"2.1.0"` | every release |
 | `SCHEMA_VERSION` | `1` | a field is renamed, removed or changes meaning; adding a field does not change it |
 | `COMPUTE_VERSION` | `1` | any computed number could change for the same FIT file |
 
@@ -176,8 +177,13 @@ A fixed list; the schema allows only these.
 
 ### 7.2 `id` and `source`
 
-- `id`: the FIT file's name without extension, with every character outside `A-Z a-z 0-9 . _ -` replaced by `_`.
-- `source`: `file` (the path relative to the source folder, for archive members `archive.zip/member.fit`; the plain file name for `convert`), `sha256`, `size_bytes`, `checksum_ok`, `generated_at` (UTC, seconds), `generator` (`"fitzones 2.0.0"`), `sdk` (`"garmin-fit-sdk 21.223.0"`), `compute_version`.
+- `id` (`ids.py`):
+  1. An activity that is already in the index keeps its id.
+  2. A FIT file whose name without extension has the form `YYYY-MM-DD_HHMM_<type>` (type: lower case letters, digits and `_`) keeps that name as id. For an archive member the member's name counts, not the archive's.
+  3. Otherwise the id is `<local date>_<HHMM>_<type>`, built from `activity.start_time_local` (UTC when there is no offset; seconds are cut off) and the type.
+  4. If another ride already has the id, `_2`, `_3`, … is appended.
+- The type follows Garmin Connect's type keys. A table maps pairs of sport and sub-sport (`cycling`/`mountain` is `mountain_biking`) and a few sports (`snowboarding` is `resort_skiing_snowboarding_ws`). Anything else is named by its sport (`cycling`/`commuting` is `cycling`), or by its sub-sport where the sport is only `generic`, `training` or `fitness_equipment` (`training`/`yoga` is `yoga`). Without any of them it is `other`.
+- `source`: `file` (the path relative to the source folder, for archive members `archive.zip/member.fit`; for `convert` without the folder). It names the file the document was written from and is not changed when that file moves; the current path is in the index, `sha256`, `size_bytes`, `checksum_ok`, `generated_at` (UTC, seconds), `generator` (`"fitzones 2.1.0"`), `sdk` (`"garmin-fit-sdk 21.223.0"`), `compute_version`.
 
 ### 7.3 `activity`
 
@@ -249,7 +255,7 @@ As computed in section 6.
 ```json
 {
   "index_version": 1,
-  "generator": "fitzones 2.0.0",
+  "generator": "fitzones 2.1.0",
   "updated_at": "2026-01-02T12:00:00Z",
   "activities": [
     {
@@ -289,13 +295,13 @@ Common rules:
 
 ### 10.1 `fitzones sync --source DIR [--force] [--jobs N] [--dry-run]`
 
-1. Scan the source folder recursively for `*.fit` (any letter case) and for `*.zip`; every `.fit` member of an archive is a source file named `archive.zip/member.fit`. Symbolic links are not followed. Order is by relative path.
+1. Scan the source folder recursively for `*.fit` (any letter case) and for `*.zip`; every `.fit` member of an archive is a source file named `archive.zip/member.fit`. Members are found in any folder of an archive; other members, `._*` files written by macOS and archives inside archives are ignored. Symbolic links are not followed. Files named like an id come first, then order is by relative path.
 2. For each source file decide (section 11): unchanged, new, changed, or needs reconversion.
-3. Convert the files that need it in a process pool; each worker returns the document or an error text.
+3. Convert the files that need it in a process pool; each worker returns the document or an error text. The main process settles the ids.
 4. Write documents atomically, update the index, find orphans.
 5. Report.
 
-Statuses per file: `added`, `updated`, `unchanged`, `skipped` (not an activity file, or a duplicate of an already converted file), `failed`.
+Statuses per file: `added`, `updated`, `unchanged`, `skipped` (not an activity file, a duplicate of another file, or an archive without a FIT file), `failed`.
 
 `--json` output:
 
@@ -310,11 +316,11 @@ Statuses per file: `added`, `updated`, `unchanged`, `skipped` (not an activity f
 }
 ```
 
-Text output: one line per added, updated, skipped and failed file, then a one-line total. `--dry-run` converts and reports what would happen, but writes nothing. A skipped duplicate also names the activity it duplicates (`duplicate_of`). An archive that cannot be opened counts as `failed`.
+Text output: one line per added, updated, skipped and failed file, then a one-line total. `--dry-run` converts and reports what would happen, but writes nothing. A skipped duplicate also names the activity it duplicates (`duplicate_of`). The reasons are `not_activity`, `duplicate` and `no_fit_file`. An archive that cannot be opened, and a member that is encrypted or damaged, count as `failed`; the other members and files are converted.
 
-### 10.2 `fitzones convert FILE.fit [-o FILE.json]`
+### 10.2 `fitzones convert FILE [-o FILE.json]`
 
-Converts one file without touching the index. Writes to `-o` or to standard output. Exit 1 with the error on standard error when the file cannot be converted.
+Converts one `.fit` file, or the only FIT file in a `.zip` archive, without touching the index. Writes to `-o` or to standard output. Exit 1 with the error on standard error when the file cannot be converted or the archive holds no or several FIT files.
 
 ### 10.3 `fitzones list [--sport S] [--sub-sport S] [--since DATE] [--until DATE] [--has-power] [--has-hr] [--limit N]`
 
@@ -342,22 +348,25 @@ Prints the schema file. `fitzones --version` prints the package, schema and comp
 
 ## 11. Incremental logic (`sync.py`)
 
-For each source file, compared with the index entry that has the same `source.rel_path`:
+A file is known when an index entry has its `source.rel_path`, size and `mtime_ns` (of the archive, for members), the versions are current and the activity file is present. Known files are not opened. Every other file is read and hashed, and the hash decides:
 
 | Situation | Action |
 |---|---|
-| no entry | hash it; if an entry with the same hash exists under another path, status `skipped` (`duplicate`) and the entry's path is left alone; otherwise convert, `added` |
-| entry, same size and `mtime_ns`, versions current, file present | `unchanged`, the file is not read |
-| entry, size or `mtime_ns` differs | hash it; same hash: update the stored size and time, `unchanged`; other hash: convert, `updated` |
-| entry, `schema_version` or `compute_version` old | convert, `updated` |
-| entry, activity file missing on disk | convert, `updated` |
-| `--force` | convert everything |
+| known file | `unchanged` |
+| several files with the same hash | one stands for the ride: the file in the index, else the first in order; the others are `skipped` (`duplicate`) without a conversion |
+| hash in the index | `unchanged`; path, size and time in the entry are updated, so a touched, renamed or moved file is known from then on |
+| hash in the index, but `schema_version` or `compute_version` old, or activity file missing | convert, `updated` |
+| new hash, and the entry of the same path has the same `start_time_utc` or the same id, and its old content is gone | convert, `updated` |
+| any other new hash | convert, `added` |
+| `--force` | convert everything except duplicates |
 
-- **Id collision**: two different source files (different hashes) that lead to the same `id` make the later one `failed` with the reason `duplicate id`.
-- **Orphans**: index entries whose `rel_path` no longer exists in the source. They are reported and kept; an activity is never deleted because its source is gone.
+- **Ids**: `updated` keeps the id of the entry, `added` takes a free one (section 7.2).
+- **Another ride in a known path**: the new ride is `added`, the old activity stays as an orphan.
+- **Order of two rides in the same minute**: the first one converted has the plain id. From then on both ids are fixed by the hash in the index and in the activity files.
+- **Copies** stay `skipped` in every run; they are hashed each time, as they have no entry of their own.
+- **Orphans**: entries whose content is no longer in the source. They are reported and kept; an activity is never deleted because its source is gone. When its file is there but cannot be read, the file is `failed` and the activity is not an orphan. `doctor` only compares paths.
 - **Failures** leave any existing activity file and index entry untouched.
-- **Interrupted run**: activity files already written are complete (atomic rename). The index is written at the end; a file written without an index entry is picked up by the next run through the "no entry" row and simply written again.
-- **Moved or renamed source files**: the new path is `skipped` as a duplicate, the old one is an orphan; the activity stays as it is.
+- **Interrupted run**: activity files already written are complete (atomic rename). The index is written at the end; a file written without an index entry is simply written again by the next run.
 - The source is only ever opened for reading. Archives are read member by member into memory.
 
 ## 12. Zones and CSV (`zones.py`, `export.py`)
@@ -419,7 +428,11 @@ Two differences from the old script, stated in the README: zone times are counte
 
 **The series keeps the device's recording times.** It is not resampled, since some watches record irregularly; each sample is weighted by its duration instead. One array per field keeps the file compact and is easy to load into data tools.
 
-**The id is the file name,** because a FIT file contains neither the name nor the id of the activity in Garmin Connect. The SHA-256 of the FIT file identifies the content for good.
+**The id describes the ride,** because the file names of an original export (`12345678901_ACTIVITY.fit`) say nothing to a reader, and neither do the names devices give. Only a name that already has the form of an id is kept: it usually comes from Garmin Connect, which knows more than the file, such as a type changed after the upload. Every other name is ignored, so that a ride gets the same id however its file is called.
+
+**An id never changes** once it is in an output folder, because other programs use it as their key. That includes the ids of version 2.0.0, which were file names. The SHA-256 of the FIT file identifies the content for good.
+
+**The id cannot always match Garmin Connect.** The file has the offset of the device's clock, which can be wrong after travelling or a change to summer time; Garmin Connect corrects it by the position. Doing the same would need a map of the time zones, which the standard library does not have. A type changed in Garmin Connect is not written into the original file either.
 
 **Input is read-only and nothing disappears.** Version 1 moved and deleted input files. Version 2 never writes to the source folder, reads archives in place and keeps activities whose source is gone.
 

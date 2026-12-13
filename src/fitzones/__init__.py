@@ -1,6 +1,6 @@
 """Turn Garmin FIT activity files into one structured JSON file per activity."""
 
-__version__ = "2.0.0"
+__version__ = "2.1.0"
 
 # Raised when a field is renamed, removed or changes meaning.
 SCHEMA_VERSION = 1

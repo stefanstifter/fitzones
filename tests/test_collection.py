@@ -88,9 +88,9 @@ def _decode_with_fitdecode(source_file) -> tuple[str, tuple]:
 
 def test_every_file_converts(collection):
     source, _, result = collection
-    files, _ = scan_source(source)
+    files, _, empty = scan_source(source)
     assert result.failed == []
-    assert len(files) == (len(result.added) + len(result.updated)
+    assert len(files) + len(empty) == (len(result.added) + len(result.updated)
                           + result.unchanged + len(result.skipped))
 
 

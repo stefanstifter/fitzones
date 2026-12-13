@@ -22,17 +22,17 @@ def out(tmp_path, monkeypatch):
     monkeypatch.delenv("FITZONES_OUT", raising=False)
     source = tmp_path / "fit"
     source.mkdir()
-    (source / "2026-01-10_gravel.fit").write_bytes(ride(2026, 1, 10))
-    (source / "2026-02-10_road.fit").write_bytes(
+    (source / "2026-01-10_0900_gravel_cycling.fit").write_bytes(ride(2026, 1, 10))
+    (source / "2026-02-10_0900_road_biking.fit").write_bytes(
         ride(2026, 2, 10, sub_sport="road"))
     start = datetime(2026, 3, 15, 8, tzinfo=timezone.utc)
-    (source / "2026-03-15_run.fit").write_bytes(ride(
+    (source / "2026-03-15_0900_running.fit").write_bytes(ride(
         2026, 3, 15, sport="running", sub_sport="generic", profile_name="Run",
         wrist_hr=True,
         record_messages=fb.records(range(60), start=start, heart_rate=140,
                                    enhanced_speed=3.0)))
     # 23:30 UTC on the 31st is already January 1st at UTC+1.
-    (source / "2026-12-31_late.fit").write_bytes(
+    (source / "2027-01-01_0030_mountain_biking.fit").write_bytes(
         ride(2026, 12, 31, hour=23, sub_sport="mountain"))
     data = tmp_path / "data"
     sync(source, data)
@@ -51,8 +51,8 @@ def ids(capsys, *argv):
     return [e["id"] for e in json.loads(out)]
 
 
-ALL = ["2026-01-10_gravel", "2026-02-10_road", "2026-03-15_run",
-       "2026-12-31_late"]
+ALL = ["2026-01-10_0900_gravel_cycling", "2026-02-10_0900_road_biking", "2026-03-15_0900_running",
+       "2027-01-01_0030_mountain_biking"]
 
 
 def test_duration_text():
@@ -75,28 +75,28 @@ def test_list_json_equals_the_index_entries(out, capsys):
 
 
 def test_list_filters(out, capsys):
-    assert ids(capsys, "--sport", "running") == ["2026-03-15_run"]
+    assert ids(capsys, "--sport", "running") == ["2026-03-15_0900_running"]
     assert ids(capsys, "--sport", "cycling") == [
-        "2026-01-10_gravel", "2026-02-10_road", "2026-12-31_late"]
-    assert ids(capsys, "--sub-sport", "road") == ["2026-02-10_road"]
+        "2026-01-10_0900_gravel_cycling", "2026-02-10_0900_road_biking", "2027-01-01_0030_mountain_biking"]
+    assert ids(capsys, "--sub-sport", "road") == ["2026-02-10_0900_road_biking"]
     assert ids(capsys, "--has-power") == [
-        "2026-01-10_gravel", "2026-02-10_road", "2026-12-31_late"]
+        "2026-01-10_0900_gravel_cycling", "2026-02-10_0900_road_biking", "2027-01-01_0030_mountain_biking"]
     assert ids(capsys, "--has-hr") == ALL
     assert ids(capsys, "--limit", "2") == ALL[-2:]
 
 
 def test_list_filters_combined(out, capsys):
     assert ids(capsys, "--sport", "cycling", "--since", "2026-02-01",
-               "--until", "2026-12-31") == ["2026-02-10_road"]
+               "--until", "2026-12-31") == ["2026-02-10_0900_road_biking"]
     assert ids(capsys, "--sport", "running", "--has-power") == []
 
 
 def test_list_date_limits_use_local_dates(out, capsys):
     assert ids(capsys, "--since", "2026-02-10", "--until", "2026-03-15") == [
-        "2026-02-10_road", "2026-03-15_run"]
+        "2026-02-10_0900_road_biking", "2026-03-15_0900_running"]
     # Locally the last ride starts on 2027-01-01.
     assert ids(capsys, "--until", "2026-12-31") == ALL[:3]
-    assert ids(capsys, "--since", "2027-01-01") == ["2026-12-31_late"]
+    assert ids(capsys, "--since", "2027-01-01") == ["2027-01-01_0030_mountain_biking"]
 
 
 def test_list_text(out, capsys):
@@ -132,9 +132,9 @@ def test_list_bad_arguments_exit_2(out, capsys, argv):
 # --- show ----------------------------------------------------------------
 
 def test_show_by_id(out, capsys):
-    code, text, _ = run(capsys, "show", "2026-01-10_gravel")
+    code, text, _ = run(capsys, "show", "2026-01-10_0900_gravel_cycling")
     assert code == 0
-    assert text.splitlines()[0] == "2026-01-10_gravel"
+    assert text.splitlines()[0] == "2026-01-10_0900_gravel_cycling"
     assert "cycling (gravel_cycling)" in text
     assert "heart rate avg" in text
     assert "normalized" in text
@@ -147,7 +147,7 @@ def test_show_by_id(out, capsys):
 
 def test_show_by_unique_prefix(out, capsys):
     code, text, _ = run(capsys, "show", "2026-03")
-    assert code == 0 and text.startswith("2026-03-15_run")
+    assert code == 0 and text.startswith("2026-03-15_0900_running")
     assert "flags      hr_wrist" in text
 
 
@@ -163,15 +163,15 @@ def test_show_unknown_id_exits_2(out, capsys):
 
 
 def test_show_json_without_and_with_series(out, capsys):
-    _, text, _ = run(capsys, "show", "2026-01-10_gravel", "--json")
+    _, text, _ = run(capsys, "show", "2026-01-10_0900_gravel_cycling", "--json")
     document = json.loads(text)
     assert "series" not in document
-    assert document["id"] == "2026-01-10_gravel"
-    _, text, _ = run(capsys, "show", "2026-01-10_gravel", "--json", "--series")
+    assert document["id"] == "2026-01-10_0900_gravel_cycling"
+    _, text, _ = run(capsys, "show", "2026-01-10_0900_gravel_cycling", "--json", "--series")
     full = json.loads(text)
     assert full["series"]["fields"][0] == "t_s"
     stored = json.loads(
-        (out / "activities/2026/2026-01-10_gravel.json").read_text())
+        (out / "activities/2026/2026-01-10_0900_gravel_cycling.json").read_text())
     assert full == stored
 
 
@@ -209,31 +209,31 @@ def test_doctor_json(out, capsys):
 
 
 def test_doctor_names_an_invalid_file(out, capsys):
-    path = out / "activities/2026/2026-02-10_road.json"
+    path = out / "activities/2026/2026-02-10_0900_road_biking.json"
     document = json.loads(path.read_text())
     document["flags"] = ["made_up"]
     path.write_text(json.dumps(document))
     code, text, _ = run(capsys, "doctor")
     assert code == 1
-    assert "invalid   activities/2026/2026-02-10_road.json" in text
+    assert "invalid   activities/2026/2026-02-10_0900_road_biking.json" in text
     assert "problems found" in text
 
 
 def test_doctor_names_a_file_that_is_not_json(out, capsys):
-    (out / "activities/2026/2026-02-10_road.json").write_text("{ nope")
+    (out / "activities/2026/2026-02-10_0900_road_biking.json").write_text("{ nope")
     code, text, _ = run(capsys, "doctor")
     assert code == 1 and "cannot be read as JSON" in text
 
 
 def test_doctor_names_a_missing_file(out, capsys):
-    (out / "activities/2026/2026-02-10_road.json").unlink()
+    (out / "activities/2026/2026-02-10_0900_road_biking.json").unlink()
     code, text, _ = run(capsys, "doctor")
     assert code == 1
-    assert "missing   2026-02-10_road" in text
+    assert "missing   2026-02-10_0900_road_biking" in text
 
 
 def test_doctor_names_a_file_without_entry(out, capsys):
-    source = out / "activities/2026/2026-02-10_road.json"
+    source = out / "activities/2026/2026-02-10_0900_road_biking.json"
     document = json.loads(source.read_text())
     document["id"] = "stray"
     (out / "activities/2026/stray.json").write_text(json.dumps(document))
@@ -243,12 +243,12 @@ def test_doctor_names_a_file_without_entry(out, capsys):
 
 
 def test_doctor_notices_index_and_file_disagreeing(out, capsys):
-    path = out / "activities/2026/2026-02-10_road.json"
+    path = out / "activities/2026/2026-02-10_0900_road_biking.json"
     document = json.loads(path.read_text())
     document["source"]["sha256"] = "0" * 64
     path.write_text(json.dumps(document))
     code, text, _ = run(capsys, "doctor")
-    assert code == 1 and "mismatch  2026-02-10_road" in text
+    assert code == 1 and "mismatch  2026-02-10_0900_road_biking" in text
 
 
 def test_doctor_without_index(out, capsys):
@@ -277,10 +277,10 @@ def test_doctor_rebuild_index_restores_a_deleted_index(out, capsys, tmp_path):
 
 
 def test_doctor_lists_orphans_when_a_source_is_given(out, capsys, tmp_path):
-    (tmp_path / "fit" / "2026-02-10_road.fit").unlink()
+    (tmp_path / "fit" / "2026-02-10_0900_road_biking.fit").unlink()
     code, text, _ = run(capsys, "doctor", "--source", str(tmp_path / "fit"))
     assert code == 0
-    assert "orphan    2026-02-10_road" in text
+    assert "orphan    2026-02-10_0900_road_biking" in text
     _, text, _ = run(capsys, "doctor", "--json", "--source",
                      str(tmp_path / "fit"))
-    assert json.loads(text)["orphans"] == ["2026-02-10_road"]
+    assert json.loads(text)["orphans"] == ["2026-02-10_0900_road_biking"]

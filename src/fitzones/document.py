@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import re
 from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
 
 from fitzones import COMPUTE_VERSION, GENERATOR, SCHEMA_VERSION
 from fitzones.fitreader import sdk_version
+from fitzones.ids import activity_id
 from fitzones.metrics import is_indoor, seconds
 from fitzones.model import Metrics, ParsedActivity, Timeline
 
@@ -31,14 +31,6 @@ SERIES_COLUMNS = [
     ("respiration_rate", "respiration_rate", 2),
     ("balance_right_pct", "balance_right_pct", None),
 ]
-
-
-def activity_id(file_name: str) -> str:
-    """The file name without extension, restricted to safe characters."""
-    stem = file_name.rsplit("/", 1)[-1]
-    if "." in stem:
-        stem = stem.rsplit(".", 1)[0]
-    return re.sub(r"[^A-Za-z0-9._-]", "_", stem) or "_"
 
 
 def utc_text(t: datetime) -> str:
@@ -195,7 +187,8 @@ def build_document(
 
     document = {
         "schema_version": SCHEMA_VERSION,
-        "id": activity_id(file_name),
+        "id": activity_id(file_name, start, activity.utc_offset_s,
+                          activity.sport, activity.sub_sport),
         "source": {
             "file": file_name,
             "sha256": sha256,

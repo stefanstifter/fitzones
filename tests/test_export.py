@@ -38,13 +38,13 @@ def out(tmp_path, monkeypatch):
     monkeypatch.delenv("FITZONES_OUT", raising=False)
     source = tmp_path / "fit"
     source.mkdir()
-    (source / "b-march.fit").write_bytes(ride(
+    (source / "2026-03-15_0900_gravel_cycling.fit").write_bytes(ride(
         2026, 3, 15, zoned_records,
         session={"total_distance": 3600.0, "total_elapsed_time": 700.0,
                  "total_timer_time": 600.0}))
-    (source / "a-june.fit").write_bytes(ride(2026, 6, 10, zoned_records))
+    (source / "2026-06-10_0900_gravel_cycling.fit").write_bytes(ride(2026, 6, 10, zoned_records))
     start = datetime(2026, 1, 5, 8, tzinfo=timezone.utc)
-    (source / "c-january-run.fit").write_bytes(fb.build_activity(
+    (source / "2026-01-05_0900_running.fit").write_bytes(fb.build_activity(
         fb.records(range(121), start=start, heart_rate=150,
                    enhanced_speed=3.0),
         start=start, sport="running", sub_sport="generic",
@@ -75,7 +75,7 @@ def test_old_columns_come_first_with_their_old_names():
 def test_rows_are_sorted_by_start_time(out, capsys):
     rows, text = export(capsys)
     assert text.splitlines()[0].split(",") == COLUMNS
-    assert [r["id"] for r in rows] == ["c-january-run", "b-march", "a-june"]
+    assert [r["id"] for r in rows] == ["2026-01-05_0900_running", "2026-03-15_0900_gravel_cycling", "2026-06-10_0900_gravel_cycling"]
 
 
 def test_old_columns_have_the_old_formats(out, capsys):
@@ -121,7 +121,7 @@ def test_new_columns_with_device_zones(out, capsys):
 def test_zone_cells_are_empty_without_bounds(out, capsys):
     rows, _ = export(capsys)
     run = rows[0]
-    assert run["id"] == "c-january-run"
+    assert run["id"] == "2026-01-05_0900_running"
     assert run["Time in Z1"] == "" and run["Time in Z5"] == ""
     assert run["hr_z3_s"] == "" and run["hr_below_z1_s"] == ""
     assert run["power_z1_s"] == ""
@@ -170,9 +170,9 @@ def test_invalid_zones_file_exits_2(out, capsys, tmp_path):
 
 def test_filters(out, capsys):
     rows, _ = export(capsys, "--sport", "cycling")
-    assert [r["id"] for r in rows] == ["b-march", "a-june"]
+    assert [r["id"] for r in rows] == ["2026-03-15_0900_gravel_cycling", "2026-06-10_0900_gravel_cycling"]
     rows, _ = export(capsys, "--since", "2026-03-15", "--until", "2026-03-15")
-    assert [r["id"] for r in rows] == ["b-march"]
+    assert [r["id"] for r in rows] == ["2026-03-15_0900_gravel_cycling"]
     rows, _ = export(capsys, "--sport", "swimming")
     assert rows == []
 
@@ -196,9 +196,9 @@ def test_output_to_a_given_file(out, capsys, tmp_path):
 
 
 def test_an_unreadable_activity_is_named_and_left_out(out, capsys):
-    (out / "activities/2026/b-march.json").write_text("{ nope")
+    (out / "activities/2026/2026-03-15_0900_gravel_cycling.json").write_text("{ nope")
     assert main(["export", "csv"]) == 1
-    assert "cannot read activities/2026/b-march.json" in capsys.readouterr().err
+    assert "cannot read activities/2026/2026-03-15_0900_gravel_cycling.json" in capsys.readouterr().err
     target = out / "export" / "activities.csv"
     assert len(target.read_text().splitlines()) == 3
 

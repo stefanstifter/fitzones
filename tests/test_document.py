@@ -9,7 +9,6 @@ import fitbuilder as fb
 from fitzones import COMPUTE_VERSION, GENERATOR, SCHEMA_VERSION
 from fitzones.document import (
     TOP_LEVEL_ORDER,
-    activity_id,
     convert_bytes,
     local_text,
 )
@@ -64,15 +63,12 @@ def test_id_and_source(document):
     assert source["compute_version"] == COMPUTE_VERSION
 
 
-@pytest.mark.parametrize("name, expected", [
-    ("2026-01-01_1100_gravel_cycling.fit", "2026-01-01_1100_gravel_cycling"),
-    ("RIDE.FIT", "RIDE"),
-    ("my ride (1).fit", "my_ride__1_"),
-    ("export.zip/sub/äö ride.fit", "___ride"),
-    ("a.b.fit", "a.b"),
-])
-def test_activity_id(name, expected):
-    assert activity_id(name) == expected
+def test_id_is_built_from_the_ride_unless_the_name_is_one():
+    data = fb.build_activity(sub_sport="mountain")
+    assert (convert(data, "12345678901_ACTIVITY.fit")["id"]
+            == "2026-01-01_1100_mountain_biking")
+    assert (convert(data, "2026-01-01_1101_road_biking.fit")["id"]
+            == "2026-01-01_1101_road_biking")
 
 
 def test_activity_block(document):

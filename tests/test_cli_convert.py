@@ -18,7 +18,7 @@ def test_convert_to_standard_output(tmp_path, capsys):
     assert main(["convert", str(path)]) == 0
     out = capsys.readouterr().out
     document = json.loads(out)
-    assert document["id"] == "ride"
+    assert document["id"] == "2026-01-01_1100_gravel_cycling"
     assert validation_errors(document) == []
 
 
@@ -29,7 +29,7 @@ def test_convert_to_a_file(tmp_path, capsys):
     captured = capsys.readouterr()
     assert captured.out == ""
     assert "wrote" in captured.err
-    assert json.loads(target.read_text())["id"] == "ride"
+    assert json.loads(target.read_text())["id"] == "2026-01-01_1100_gravel_cycling"
 
 
 def test_convert_quiet(tmp_path, capsys):

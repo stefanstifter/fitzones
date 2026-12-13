@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import zipfile
 from pathlib import Path
 
 from fitzones import COMPUTE_VERSION, SCHEMA_VERSION, __version__
@@ -193,15 +194,29 @@ def cmd_convert(args) -> int:
     from fitzones.document import convert_bytes
     from fitzones.fitreader import FitReadError, NotAnActivity
     from fitzones.jsonio import dumps_document, write_text_atomic
+    from fitzones.sync import fit_members
 
     path = Path(args.file)
+    name = path.name
     try:
-        data = path.read_bytes()
-    except OSError as exc:
-        print(f"fitzones: cannot read {path}: {exc.strerror}", file=sys.stderr)
+        if path.suffix.lower() == ".zip":
+            members = fit_members(path)
+            if len(members) != 1:
+                print(f"fitzones: {path}: {len(members)} FIT files in the "
+                      "archive, convert needs exactly one (use sync)",
+                      file=sys.stderr)
+                return EXIT_FAILED
+            name = f"{name}/{members[0].filename}"
+            with zipfile.ZipFile(path) as archive:
+                data = archive.read(members[0])
+        else:
+            data = path.read_bytes()
+    except Exception as exc:  # damaged archives raise many types
+        reason = getattr(exc, "strerror", None) or exc
+        print(f"fitzones: cannot read {path}: {reason}", file=sys.stderr)
         return EXIT_FAILED
     try:
-        document = convert_bytes(data, path.name)
+        document = convert_bytes(data, name)
     except NotAnActivity as exc:
         print(f"fitzones: {path}: not an activity file ({exc})",
               file=sys.stderr)
@@ -249,8 +264,9 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", metavar="COMMAND")
 
     p = sub.add_parser("sync", parents=[common, json_option],
-                       help="convert new or changed FIT files of a folder")
-    p.add_argument("--source", metavar="DIR", help="folder with FIT files")
+                       help="convert new or changed FIT files of a folder, "
+                            "zipped or not")
+    p.add_argument("--source", metavar="DIR", help="folder with .fit and .zip files")
     p.add_argument("--force", action="store_true",
                    help="convert every file again")
     p.add_argument("--jobs", type=int, metavar="N",
@@ -300,8 +316,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(handler=cmd_export)
 
     p = sub.add_parser("convert", parents=[common, json_option],
-                       help="convert one FIT file to JSON")
-    p.add_argument("file", metavar="FILE.fit")
+                       help="convert one FIT file, or a zip with one, to JSON")
+    p.add_argument("file", metavar="FILE",
+                   help="a .fit file, or a .zip archive with one inside")
     p.add_argument("-o", "--output", metavar="FILE.json",
                    help="write here instead of standard output")
     p.set_defaults(handler=cmd_convert)

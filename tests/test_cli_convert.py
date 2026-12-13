@@ -1,4 +1,5 @@
 import json
+import zipfile
 
 import jsonschema
 
@@ -62,6 +63,40 @@ def test_convert_non_activity_exits_1(tmp_path, capsys):
 
 def test_convert_missing_file_exits_1(tmp_path, capsys):
     assert main(["convert", str(tmp_path / "nope.fit")]) == 1
+    assert "cannot read" in capsys.readouterr().err
+
+
+def write_zip(path, members):
+    with zipfile.ZipFile(path, "w") as archive:
+        for name, data in members.items():
+            archive.writestr(name, data)
+    return path
+
+
+def test_convert_a_zip_with_one_fit_file(tmp_path, capsys):
+    path = write_zip(tmp_path / "10000000001.zip", {
+        "in/10000000001_ACTIVITY.fit": fb.build_activity(),
+        "notes.txt": b"hello"})
+    assert main(["convert", str(path)]) == 0
+    document = json.loads(capsys.readouterr().out)
+    assert document["id"] == "2026-01-01_1100_gravel_cycling"
+    assert document["source"]["file"] == (
+        "10000000001.zip/in/10000000001_ACTIVITY.fit")
+    assert validation_errors(document) == []
+
+
+def test_convert_a_zip_with_none_or_several_fit_files_exits_1(
+        tmp_path, capsys):
+    none = write_zip(tmp_path / "none.zip", {"notes.txt": b"hello"})
+    two = write_zip(tmp_path / "two.zip", {"a.fit": b"1", "b.fit": b"2"})
+    for path, count in ((none, 0), (two, 2)):
+        assert main(["convert", str(path)]) == 1
+        assert f"{count} FIT files" in capsys.readouterr().err
+
+
+def test_convert_a_broken_zip_exits_1(tmp_path, capsys):
+    path = write_fit(tmp_path, "bad.zip", b"not a zip")
+    assert main(["convert", str(path)]) == 1
     assert "cannot read" in capsys.readouterr().err
 
 

@@ -1,0 +1,35 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "fitzones"
+dynamic = ["version"]
+description = "Turn Garmin FIT activity files into one structured JSON file per activity"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+dependencies = ["garmin-fit-sdk>=21.223,<22"]
+
+[project.optional-dependencies]
+dev = ["pytest", "jsonschema", "fitdecode"]
+
+[project.urls]
+Repository = "https://github.com/stefanstifter/fitzones"
+Changelog = "https://github.com/stefanstifter/fitzones/blob/main/CHANGELOG.md"
+Issues = "https://github.com/stefanstifter/fitzones/issues"
+
+[project.scripts]
+fitzones = "fitzones.cli:main"
+
+[tool.hatch.version]
+path = "src/fitzones/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fitzones"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-m 'not collection'"
+markers = ["collection: runs against the folder named in FITZONES_TEST_SOURCE"]

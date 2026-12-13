@@ -1,0 +1,1167 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fitzones:schema:activity-1.schema.json",
+  "title": "fitzones activity",
+  "description": "One Garmin FIT activity, converted by fitzones. Consumers of other versions must ignore members they do not know.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "id",
+    "source",
+    "activity",
+    "devices",
+    "device_settings",
+    "device_summary",
+    "summary",
+    "best_efforts",
+    "histograms",
+    "flags",
+    "laps",
+    "pauses",
+    "series"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]+$"
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "sha256",
+        "size_bytes",
+        "checksum_ok",
+        "generated_at",
+        "generator",
+        "sdk",
+        "compute_version"
+      ],
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "checksum_ok": {
+          "type": "boolean"
+        },
+        "generated_at": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+        },
+        "generator": {
+          "type": "string"
+        },
+        "sdk": {
+          "type": "string"
+        },
+        "compute_version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "activity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sport",
+        "sub_sport",
+        "profile_name",
+        "indoor",
+        "start_time_utc",
+        "start_time_local",
+        "utc_offset_s",
+        "elapsed_time_s",
+        "timer_time_s",
+        "moving_time_s",
+        "distance_m",
+        "ascent_m",
+        "descent_m",
+        "start_position"
+      ],
+      "properties": {
+        "sport": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sub_sport": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "profile_name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "indoor": {
+          "type": "boolean"
+        },
+        "start_time_utc": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+        },
+        "start_time_local": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}[+-]\\d{2}:\\d{2}$"
+        },
+        "utc_offset_s": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "elapsed_time_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "timer_time_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "moving_time_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "distance_m": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ascent_m": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "descent_m": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "start_position": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      }
+    },
+    "devices": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "recorder",
+        "heart_rate",
+        "power",
+        "sensors"
+      ],
+      "properties": {
+        "recorder": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "manufacturer",
+            "product",
+            "software_version",
+            "serial_number"
+          ],
+          "properties": {
+            "manufacturer": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "product": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "software_version": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "serial_number": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        },
+        "heart_rate": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "manufacturer",
+            "product"
+          ],
+          "properties": {
+            "source": {
+              "enum": [
+                "strap",
+                "wrist",
+                "unknown"
+              ]
+            },
+            "manufacturer": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "product": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "power": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "manufacturer",
+            "product",
+            "serial_number",
+            "dual_sided"
+          ],
+          "properties": {
+            "manufacturer": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "product": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "serial_number": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "dual_sided": {
+              "type": "boolean"
+            }
+          }
+        },
+        "sensors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "manufacturer",
+              "product",
+              "serial_number",
+              "software_version",
+              "connection"
+            ],
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "manufacturer": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "product": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "serial_number": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "software_version": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "connection": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "device_settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "weight_kg",
+        "resting_hr",
+        "max_hr",
+        "threshold_hr",
+        "ftp_w",
+        "hr_zone_bounds",
+        "power_zone_bounds"
+      ],
+      "properties": {
+        "weight_kg": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "resting_hr": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "max_hr": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "threshold_hr": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "ftp_w": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "hr_zone_bounds": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "power_zone_bounds": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "device_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "avg_hr",
+        "max_hr",
+        "avg_power_w",
+        "max_power_w",
+        "normalized_power_w",
+        "intensity_factor",
+        "tss",
+        "work_kj",
+        "avg_cadence_rpm",
+        "max_cadence_rpm",
+        "calories_kcal",
+        "avg_temperature_c",
+        "aerobic_training_effect",
+        "anaerobic_training_effect",
+        "balance_right_pct",
+        "time_in_hr_zone_s",
+        "time_in_power_zone_s"
+      ],
+      "properties": {
+        "avg_hr": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "max_hr": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "avg_power_w": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "max_power_w": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "normalized_power_w": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "intensity_factor": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "tss": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "work_kj": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "avg_cadence_rpm": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "max_cadence_rpm": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "calories_kcal": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "avg_temperature_c": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "aerobic_training_effect": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "anaerobic_training_effect": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "balance_right_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "time_in_hr_zone_s": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "time_in_power_zone_s": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "coverage",
+        "hr",
+        "power",
+        "cadence",
+        "speed",
+        "temperature",
+        "first_half",
+        "second_half"
+      ],
+      "properties": {
+        "coverage": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "timed_s",
+            "gap_s",
+            "hr_fraction",
+            "power_fraction",
+            "gps_fraction"
+          ],
+          "properties": {
+            "timed_s": {
+              "type": "number",
+              "minimum": 0
+            },
+            "gap_s": {
+              "type": "number",
+              "minimum": 0
+            },
+            "hr_fraction": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "power_fraction": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "gps_fraction": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        },
+        "hr": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "avg",
+            "max"
+          ],
+          "properties": {
+            "avg": {
+              "type": "integer"
+            },
+            "max": {
+              "type": "integer"
+            }
+          }
+        },
+        "power": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "avg_w",
+            "max_w",
+            "normalized_w",
+            "work_kj",
+            "coasting_s",
+            "balance_right_pct"
+          ],
+          "properties": {
+            "avg_w": {
+              "type": "integer"
+            },
+            "max_w": {
+              "type": "integer"
+            },
+            "normalized_w": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "work_kj": {
+              "type": "number"
+            },
+            "coasting_s": {
+              "type": "number",
+              "minimum": 0
+            },
+            "balance_right_pct": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          }
+        },
+        "cadence": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "avg_rpm",
+            "max_rpm"
+          ],
+          "properties": {
+            "avg_rpm": {
+              "type": "integer"
+            },
+            "max_rpm": {
+              "type": "integer"
+            }
+          }
+        },
+        "speed": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "avg_moving_kmh",
+            "max_kmh"
+          ],
+          "properties": {
+            "avg_moving_kmh": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "max_kmh": {
+              "type": "number"
+            }
+          }
+        },
+        "temperature": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "avg_c",
+            "min_c",
+            "max_c"
+          ],
+          "properties": {
+            "avg_c": {
+              "type": "number"
+            },
+            "min_c": {
+              "type": "integer"
+            },
+            "max_c": {
+              "type": "integer"
+            }
+          }
+        },
+        "first_half": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "avg_hr",
+            "avg_w",
+            "normalized_w"
+          ],
+          "properties": {
+            "avg_hr": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "avg_w": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "normalized_w": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        },
+        "second_half": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "avg_hr",
+            "avg_w",
+            "normalized_w"
+          ],
+          "properties": {
+            "avg_hr": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "avg_w": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "normalized_w": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "best_efforts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "durations_s",
+        "power_w",
+        "hr"
+      ],
+      "properties": {
+        "durations_s": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "minItems": 1
+        },
+        "power_w": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "hr": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "histograms": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "basis",
+        "hr",
+        "power"
+      ],
+      "properties": {
+        "basis": {
+          "const": "timer_time"
+        },
+        "hr": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "first_bpm",
+            "seconds"
+          ],
+          "properties": {
+            "first_bpm": {
+              "type": "integer"
+            },
+            "seconds": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0
+              },
+              "minItems": 1
+            }
+          }
+        },
+        "power": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "first_w",
+            "bin_w",
+            "seconds"
+          ],
+          "properties": {
+            "first_w": {
+              "const": 0
+            },
+            "bin_w": {
+              "const": 1
+            },
+            "seconds": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0
+              },
+              "minItems": 1
+            }
+          }
+        }
+      }
+    },
+    "flags": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "no_hr",
+          "hr_partial",
+          "hr_wrist",
+          "power_partial",
+          "power_spikes",
+          "hr_out_of_range",
+          "no_gps",
+          "recording_gaps",
+          "timer_mismatch",
+          "timer_exceeds_elapsed",
+          "checksum_failed",
+          "multiple_sessions",
+          "device_settings_missing"
+        ]
+      },
+      "uniqueItems": true
+    },
+    "laps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "start_s",
+          "elapsed_time_s",
+          "timer_time_s",
+          "distance_m",
+          "avg_hr",
+          "max_hr",
+          "avg_power_w",
+          "normalized_power_w",
+          "avg_cadence_rpm",
+          "ascent_m",
+          "descent_m",
+          "trigger"
+        ],
+        "properties": {
+          "start_s": {
+            "type": "integer"
+          },
+          "elapsed_time_s": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "timer_time_s": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "distance_m": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "avg_hr": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_hr": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "avg_power_w": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "normalized_power_w": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "avg_cadence_rpm": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "ascent_m": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "descent_m": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "trigger": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "pauses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "start_s",
+          "end_s"
+        ],
+        "properties": {
+          "start_s": {
+            "type": "integer"
+          },
+          "end_s": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "series": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fields",
+        "t_s"
+      ],
+      "properties": {
+        "fields": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "t_s",
+              "hr",
+              "power_w",
+              "cadence_rpm",
+              "speed_mps",
+              "altitude_m",
+              "distance_m",
+              "lat",
+              "lon",
+              "temperature_c",
+              "respiration_rate",
+              "balance_right_pct"
+            ]
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "t_s": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "hr": {
+          "type": "array",
+          "items": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "power_w": {
+          "type": "array",
+          "items": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "cadence_rpm": {
+          "type": "array",
+          "items": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "speed_mps": {
+          "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "altitude_m": {
+          "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "distance_m": {
+          "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "lat": {
+          "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "lon": {
+          "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "temperature_c": {
+          "type": "array",
+          "items": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "respiration_rate": {
+          "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "balance_right_pct": {
+          "type": "array",
+          "items": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

@@ -137,7 +137,7 @@ def cmd_doctor(args) -> int:
     settings = settings_from(args)
     source_paths = None
     if settings.source is not None and settings.source.is_dir():
-        files, _ = scan_source(settings.source)
+        files, _, _ = scan_source(settings.source)
         source_paths = {f.rel_path for f in files}
     result = report.doctor(Store(settings.out), source_rel_paths=source_paths,
                            rebuild_index=args.rebuild_index)

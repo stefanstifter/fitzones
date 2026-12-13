@@ -181,16 +181,19 @@ def test_duplicate_content_under_another_name_is_skipped(dirs):
     assert not (out / "activities/2026/copy-of-a.json").exists()
 
 
-def test_same_name_with_other_content_fails_as_duplicate_id(dirs):
+def test_same_id_with_other_content_gets_a_number(dirs):
     source, out = dirs
     (source / "sub").mkdir()
     (source / "sub" / "a.fit").write_bytes(ride(day=20))
     result = sync(source, out)
-    assert result.added == ["a", "b", "c"]
-    assert [f["file"] for f in result.failed] == ["sub/a.fit"]
-    assert "duplicate id" in result.failed[0]["error"]
+    assert result.added == ["a", "b", "c", "a_2"]
+    assert result.failed == []
     document = json.loads((out / "activities/2026/a.json").read_text())
     assert document["source"]["file"] == "a.fit"
+    document = json.loads((out / "activities/2026/a_2.json").read_text())
+    assert document["id"] == "a_2"
+    assert document["source"]["file"] == "sub/a.fit"
+    assert validation_errors(document) == []
 
 
 def test_removed_source_is_reported_as_orphan_and_kept(dirs):
@@ -305,7 +308,7 @@ def test_symbolic_links_are_not_followed(dirs, tmp_path):
     (outside / "x.fit").write_bytes(ride(day=15))
     (source / "linked-dir").symlink_to(outside)
     (source / "linked.fit").symlink_to(outside / "x.fit")
-    files, _ = scan_source(source)
+    files, _, _ = scan_source(source)
     assert [f.rel_path for f in files] == ["a.fit", "b.fit", "c.FIT"]
 
 

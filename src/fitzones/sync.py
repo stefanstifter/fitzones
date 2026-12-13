@@ -3,15 +3,18 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import zipfile
 from concurrent.futures import ProcessPoolExecutor
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from fitzones import COMPUTE_VERSION, SCHEMA_VERSION
 from fitzones.document import convert_bytes
 from fitzones.fitreader import FitReadError, NotAnActivity
+from fitzones.ids import free_id, id_from_name
 from fitzones.jsonio import dumps_document, write_text_atomic
 from fitzones.store import Store, entry_from_document
 
@@ -47,44 +50,62 @@ class SyncResult:
         }
 
 
-def scan_source(source: Path) -> tuple[list[SourceFile], list[dict]]:
+def scan_source(
+    source: Path,
+) -> tuple[list[SourceFile], list[dict], list[str]]:
     """Every .fit file below the folder, including those inside .zip files.
 
-    Symbolic links are not followed. Returns the files in path order and the
-    archives that could not be opened.
+    Symbolic links are not followed. Returns the files in path order, the
+    archives that could not be opened and the archives without a FIT file.
     """
     files: list[SourceFile] = []
     failed: list[dict] = []
+    empty: list[str] = []
     for folder, dirs, names in os.walk(source, followlinks=False):
         dirs[:] = sorted(d for d in dirs
                          if not os.path.islink(os.path.join(folder, d)))
         for name in sorted(names):
             path = os.path.join(folder, name)
-            lower = name.lower()
             if os.path.islink(path) or not os.path.isfile(path):
                 continue
             rel = Path(path).relative_to(source).as_posix()
             stat = os.stat(path)
-            if lower.endswith(".fit"):
+            if is_fit_name(name):
                 files.append(SourceFile(rel, path, None, stat.st_size,
                                         stat.st_mtime_ns))
-            elif lower.endswith(".zip"):
+            elif name.lower().endswith(".zip"):
                 try:
-                    with zipfile.ZipFile(path) as archive:
-                        for member in sorted(archive.infolist(),
-                                             key=lambda m: m.filename):
-                            if (member.is_dir() or not
-                                    member.filename.lower().endswith(".fit")):
-                                continue
-                            files.append(SourceFile(
-                                f"{rel}/{member.filename}", path,
-                                member.filename, member.file_size,
-                                stat.st_mtime_ns))
-                except (zipfile.BadZipFile, OSError) as exc:
+                    members = fit_members(path)
+                except Exception as exc:  # damaged archives raise many types
                     failed.append({"file": rel,
                                    "error": f"cannot open archive: {exc}"})
+                    continue
+                if not members:
+                    empty.append(rel)
+                files += [SourceFile(f"{rel}/{member.filename}", path,
+                                     member.filename, member.file_size,
+                                     stat.st_mtime_ns)
+                          for member in members]
     files.sort(key=lambda f: f.rel_path)
-    return files, failed
+    return files, failed, empty
+
+
+def is_fit_name(name: str) -> bool:
+    """Whether a file name is that of a FIT file.
+
+    macOS stores attributes of ride.fit as ._ride.fit; that is not one.
+    """
+    base = name.rsplit("/", 1)[-1]
+    return base.lower().endswith(".fit") and not base.startswith("._")
+
+
+def fit_members(path: str | Path) -> list[zipfile.ZipInfo]:
+    """The FIT files inside an archive, in any of its folders."""
+    with zipfile.ZipFile(path) as archive:
+        # An archive can hold a name twice; reading by name gives the last.
+        members = {m.filename: m for m in archive.infolist()
+                   if not m.is_dir() and is_fit_name(m.filename)}
+    return [members[name] for name in sorted(members)]
 
 
 def read_source(source_file: SourceFile) -> bytes:
@@ -96,32 +117,47 @@ def read_source(source_file: SourceFile) -> bytes:
         return archive.read(source_file.member)
 
 
-def _convert_task(task: tuple[SourceFile, str | None]) -> dict:
+def _convert_task(source_file: SourceFile) -> dict:
     """Runs in a worker process. Returns plain data only."""
-    source_file, known_sha256 = task
-    result = {"rel_path": source_file.rel_path}
     try:
         data = read_source(source_file)
-    except (OSError, zipfile.BadZipFile, KeyError) as exc:
-        return {**result, "status": "failed", "error": f"cannot read: {exc}"}
-    sha256 = hashlib.sha256(data).hexdigest()
-    result["sha256"] = sha256
-    if known_sha256 is not None and sha256 == known_sha256:
-        return {**result, "status": "same"}
-    try:
         document = convert_bytes(data, source_file.rel_path)
     except NotAnActivity as exc:
-        return {**result, "status": "not_activity", "error": str(exc)}
+        return {"status": "not_activity", "error": str(exc)}
     except FitReadError as exc:
-        return {**result, "status": "failed", "error": str(exc)}
+        return {"status": "failed", "error": str(exc)}
     except Exception as exc:  # one bad file must not stop the run
-        return {**result, "status": "failed",
-                "error": f"{type(exc).__name__}: {exc}"}
+        return {"status": "failed", "error": f"{type(exc).__name__}: {exc}"}
     entry = entry_from_document(
         document, rel_path=source_file.rel_path,
         mtime_ns=source_file.mtime_ns)
-    return {**result, "status": "converted", "entry": entry,
+    return {"status": "converted", "entry": entry,
             "text": dumps_document(document)}
+
+
+def _convert_all(tasks: list[SourceFile], jobs: int, progress) -> list[dict]:
+    outcomes = []
+    with (ProcessPoolExecutor(max_workers=jobs)
+          if jobs > 1 and len(tasks) > 1 else nullcontext()) as pool:
+        results = (pool.map(_convert_task, tasks, chunksize=4) if pool
+                   else map(_convert_task, tasks))
+        for outcome in results:
+            outcomes.append(outcome)
+            if progress:
+                progress(len(outcomes), len(tasks))
+    return outcomes
+
+
+def _with_id(outcome: dict, activity: str) -> tuple[dict, str]:
+    """Index entry and file text of a converted ride under the given id."""
+    if outcome["entry"]["id"] == activity:
+        return outcome["entry"], outcome["text"]
+    document = json.loads(outcome["text"])
+    document["id"] = activity
+    source = outcome["entry"]["source"]
+    entry = entry_from_document(document, rel_path=source["rel_path"],
+                                mtime_ns=source["mtime_ns"])
+    return entry, dumps_document(document)
 
 
 def _is_current(entry: dict) -> bool:
@@ -141,95 +177,126 @@ def sync(
     """Convert new or changed FIT files below ``source`` into ``out``."""
     store = Store(out)
     result = SyncResult(source=str(source), out=str(out))
-    files, archive_failures = scan_source(source)
+    files, archive_failures, empty_archives = scan_source(source)
     result.failed.extend(archive_failures)
+    result.skipped.extend({"file": rel, "reason": "no_fit_file"}
+                          for rel in empty_archives)
+    # Files named like an id come first: where two files compete for an
+    # activity or an id, the one with the name gets it.
+    files.sort(key=lambda f: (id_from_name(f.rel_path) is None, f.rel_path))
 
     entries = store.load_entries()
-    by_rel_path = {e["source"]["rel_path"]: e for e in entries}
-
-    # Decide per file without reading it where possible.
-    tasks: list[tuple[SourceFile, str | None]] = []
-    for source_file in files:
-        entry = by_rel_path.get(source_file.rel_path)
-        if entry is None or force:
-            tasks.append((source_file, None))
-            continue
-        present = store.path_of(entry).is_file()
-        if not _is_current(entry) or not present:
-            tasks.append((source_file, None))
-        elif (entry["source"]["size_bytes"] == source_file.size_bytes
-              and entry["source"]["mtime_ns"] == source_file.mtime_ns):
-            result.unchanged += 1
-        else:
-            tasks.append((source_file, entry["source"]["sha256"]))
-
-    # Convert.
-    if jobs > 1 and len(tasks) > 1:
-        with ProcessPoolExecutor(max_workers=jobs) as pool:
-            outcomes = []
-            for outcome in pool.map(_convert_task, tasks, chunksize=4):
-                outcomes.append(outcome)
-                if progress:
-                    progress(len(outcomes), len(tasks))
-    else:
-        outcomes = []
-        for task in tasks:
-            outcomes.append(_convert_task(task))
-            if progress:
-                progress(len(outcomes), len(tasks))
-
-    # Apply the outcomes in path order.
-    by_id = {e["id"]: e for e in entries}
     by_hash = {e["source"]["sha256"]: e for e in entries}
-    source_of = {f.rel_path: f for f in files}
-    for outcome in outcomes:
-        rel_path = outcome["rel_path"]
-        status = outcome["status"]
-        old_entry = by_rel_path.get(rel_path)
-        if status == "failed":
-            result.failed.append({"file": rel_path, "error": outcome["error"]})
-        elif status == "not_activity":
-            result.skipped.append({"file": rel_path, "reason": "not_activity"})
-        elif status == "same":
-            # Touched but not changed: remember the new size and time.
-            source_file = source_of[rel_path]
-            old_entry["source"]["size_bytes"] = source_file.size_bytes
-            old_entry["source"]["mtime_ns"] = source_file.mtime_ns
-            result.unchanged += 1
+    by_id = {e["id"]: e for e in entries}
+    at_path: dict[str, list[dict]] = {}
+    for entry in entries:
+        at_path.setdefault(entry["source"]["rel_path"], []).append(entry)
+
+    def is_done(entry: dict) -> bool:
+        return (not force and _is_current(entry)
+                and store.path_of(entry).is_file())
+
+    # The content hash of every file; known files are not opened for it.
+    hashed: list[tuple[SourceFile, str]] = []
+    opened = 0
+    for source_file in files:
+        known = next(
+            (e for e in at_path.get(source_file.rel_path, [])
+             if e["source"]["size_bytes"] == source_file.size_bytes
+             and e["source"]["mtime_ns"] == source_file.mtime_ns
+             and is_done(e)), None)
+        if known is not None:
+            hashed.append((source_file, known["source"]["sha256"]))
+            continue
+        opened += 1
+        try:
+            data = read_source(source_file)
+        except Exception as exc:  # damaged archives raise many types
+            result.failed.append({"file": source_file.rel_path,
+                                  "error": f"cannot read: {exc}"})
+            continue
+        hashed.append((source_file, hashlib.sha256(data).hexdigest()))
+
+    # Each content has one file that stands for it: the one in the index if it
+    # is still there, else the first. All others are copies.
+    owner: dict[str, SourceFile] = {}
+    for source_file, sha256 in hashed:
+        entry = by_hash.get(sha256)
+        if sha256 not in owner or (
+                entry is not None
+                and entry["source"]["rel_path"] == source_file.rel_path):
+            owner[sha256] = source_file
+
+    tasks: list[tuple[SourceFile, str]] = []
+    copies: list[tuple[SourceFile, str]] = []
+    for source_file, sha256 in hashed:
+        entry = by_hash.get(sha256)
+        if owner[sha256] is not source_file:
+            copies.append((source_file, sha256))
+        elif entry is None or not is_done(entry):
+            tasks.append((source_file, sha256))
         else:
-            entry = outcome["entry"]
-            twin = by_hash.get(outcome["sha256"])
-            if twin is not None and twin["source"]["rel_path"] != rel_path:
-                result.skipped.append({
-                    "file": rel_path, "reason": "duplicate",
-                    "duplicate_of": twin["id"]})
-                continue
-            holder = by_id.get(entry["id"])
-            if holder is not None and holder["source"]["rel_path"] != rel_path:
-                result.failed.append({
-                    "file": rel_path,
-                    "error": f"duplicate id {entry['id']} "
-                             f"(already used by {holder['source']['rel_path']})"})
-                continue
-            if not dry_run:
-                write_text_atomic(out / entry["path"], outcome["text"])
-                if old_entry is not None and old_entry["path"] != entry["path"]:
-                    (out / old_entry["path"]).unlink(missing_ok=True)
-            if old_entry is not None:
-                by_hash.pop(old_entry["source"]["sha256"], None)
-                result.updated.append(entry["id"])
-            else:
-                result.added.append(entry["id"])
-            result.written.append(entry["path"])
-            by_rel_path[rel_path] = entry
-            by_id[entry["id"]] = entry
-            by_hash[outcome["sha256"]] = entry
+            # Known content, possibly touched, renamed or moved.
+            entry["source"].update(rel_path=source_file.rel_path,
+                                   size_bytes=source_file.size_bytes,
+                                   mtime_ns=source_file.mtime_ns)
+            result.unchanged += 1
 
-    scanned = {f.rel_path for f in files}
+    outcomes = _convert_all([f for f, _ in tasks], jobs, progress)
+    problems: dict[str, dict] = {}  # by hash
+    for (source_file, sha256), outcome in zip(tasks, outcomes):
+        if outcome["status"] != "converted":
+            problems[sha256] = outcome
+            _report_problem(result, source_file, outcome)
+            continue
+        new = outcome["entry"]
+        # The activity to write again: the same content, or the same ride
+        # with other content in the same place. An activity keeps its id.
+        old = by_hash.get(sha256) or next(
+            (e for e in at_path.get(source_file.rel_path, [])
+             if e["source"]["sha256"] not in owner
+             and (e["start_time_utc"] == new["start_time_utc"]
+                  or e["id"] == new["id"])), None)
+        entry, text = _with_id(
+            outcome, old["id"] if old else free_id(new["id"], by_id))
+        if not dry_run:
+            write_text_atomic(out / entry["path"], text)
+            if old is not None and old["path"] != entry["path"]:
+                (out / old["path"]).unlink(missing_ok=True)
+        (result.added if old is None else result.updated).append(entry["id"])
+        result.written.append(entry["path"])
+        by_id[entry["id"]] = entry
+        by_hash[sha256] = entry
+
+    for source_file, sha256 in copies:
+        if sha256 in by_hash:
+            result.skipped.append({
+                "file": source_file.rel_path, "reason": "duplicate",
+                "duplicate_of": by_hash[sha256]["id"]})
+        else:
+            _report_problem(result, source_file, problems[sha256])
+
+    # An activity whose file is there but unreadable is not an orphan.
+    failed = {f["file"] for f in result.failed}
     result.orphans = sorted(
-        e["id"] for rel, e in by_rel_path.items() if rel not in scanned)
+        e["id"] for e in by_id.values()
+        if e["source"]["sha256"] not in owner
+        and e["source"]["rel_path"] not in failed
+        and not any(e["source"]["rel_path"].startswith(f"{file}/")
+                    for file in failed))
     result.failed.sort(key=lambda f: f["file"])
+    result.skipped.sort(key=lambda f: f["file"])
 
-    if not dry_run and (tasks or not store.index_path.is_file()):
-        store.save_index(list(by_rel_path.values()))
+    if not dry_run and (opened or not store.index_path.is_file()):
+        store.save_index(list(by_id.values()))
     return result
+
+
+def _report_problem(result: SyncResult, source_file: SourceFile,
+                    outcome: dict) -> None:
+    if outcome["status"] == "not_activity":
+        result.skipped.append({"file": source_file.rel_path,
+                               "reason": "not_activity"})
+    else:
+        result.failed.append({"file": source_file.rel_path,
+                              "error": outcome["error"]})

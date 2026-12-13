@@ -157,9 +157,6 @@ def cmd_export(args) -> int:
     from fitzones.store import EXPORT_DIR, Store
     from fitzones.zones import load_zones_file
 
-    if args.as_json and args.output == "-":
-        raise UsageError(
-            "--json and -o - both write to standard output: use one of them")
     settings = settings_from(args)
     zones = load_zones_file(Path(args.zones)) if args.zones else None
     store = Store(settings.out)
@@ -186,10 +183,7 @@ def cmd_export(args) -> int:
         target = (Path(args.output) if args.output
                   else settings.out / EXPORT_DIR / "activities.csv")
         write_text_atomic(target, text)
-        if args.as_json:
-            print_json({"path": str(target), "rows": rows, "failed": failed})
-        else:
-            info(args, f"wrote {rows} rows to {target}")
+        info(args, f"wrote {rows} rows to {target}")
     return EXIT_FAILED if failed else EXIT_OK
 
 
@@ -240,10 +234,11 @@ def build_parser() -> argparse.ArgumentParser:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--out", metavar="DIR", help="output directory")
     common.add_argument("--config", metavar="FILE", help="configuration file")
-    common.add_argument("--json", action="store_true", dest="as_json",
-                        help="print one JSON value on standard output")
     common.add_argument("--quiet", action="store_true",
                         help="no progress on standard error")
+    json_option = argparse.ArgumentParser(add_help=False)
+    json_option.add_argument("--json", action="store_true", dest="as_json",
+                             help="print one JSON value on standard output")
 
     parser = argparse.ArgumentParser(
         prog="fitzones",
@@ -253,7 +248,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=version_text())
     sub = parser.add_subparsers(dest="command", metavar="COMMAND")
 
-    p = sub.add_parser("sync", parents=[common],
+    p = sub.add_parser("sync", parents=[common, json_option],
                        help="convert new or changed FIT files of a folder")
     p.add_argument("--source", metavar="DIR", help="folder with FIT files")
     p.add_argument("--force", action="store_true",
@@ -264,7 +259,7 @@ def build_parser() -> argparse.ArgumentParser:
                    help="report what would happen, write nothing")
     p.set_defaults(handler=cmd_sync)
 
-    p = sub.add_parser("list", parents=[common],
+    p = sub.add_parser("list", parents=[common, json_option],
                        help="list converted activities")
     p.add_argument("--sport")
     p.add_argument("--sub-sport")
@@ -276,14 +271,14 @@ def build_parser() -> argparse.ArgumentParser:
                    help="only the N most recent")
     p.set_defaults(handler=cmd_list)
 
-    p = sub.add_parser("show", parents=[common],
+    p = sub.add_parser("show", parents=[common, json_option],
                        help="show one activity")
     p.add_argument("id", metavar="ID", help="an id or a unique beginning of one")
     p.add_argument("--series", action="store_true",
                    help="with --json: include the time series")
     p.set_defaults(handler=cmd_show)
 
-    p = sub.add_parser("doctor", parents=[common],
+    p = sub.add_parser("doctor", parents=[common, json_option],
                        help="validate the output and report data quality")
     p.add_argument("--source", metavar="DIR",
                    help="folder with FIT files, to find orphans")
@@ -304,14 +299,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--until", metavar="DATE", help="local date, YYYY-MM-DD")
     p.set_defaults(handler=cmd_export)
 
-    p = sub.add_parser("convert", parents=[common],
+    p = sub.add_parser("convert", parents=[common, json_option],
                        help="convert one FIT file to JSON")
     p.add_argument("file", metavar="FILE.fit")
     p.add_argument("-o", "--output", metavar="FILE.json",
                    help="write here instead of standard output")
     p.set_defaults(handler=cmd_convert)
 
-    p = sub.add_parser("schema", parents=[common],
+    p = sub.add_parser("schema", parents=[common, json_option],
                        help="print the JSON Schema of the activity document")
     p.set_defaults(handler=cmd_schema)
 

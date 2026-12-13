@@ -283,7 +283,7 @@ As computed in section 6.
 Common rules:
 
 - Results go to standard output, progress and warnings to standard error.
-- `--json` makes `sync`, `list`, `show`, `doctor` and `export csv` print exactly one JSON value on standard output and nothing else there. `convert` and `schema` produce JSON anyway and ignore it.
+- `--json` makes `sync`, `list`, `show` and `doctor` print exactly one JSON value on standard output and nothing else there. `convert` and `schema` produce JSON anyway and ignore it. `export` does not have it: next to a target format it would read like a JSON export, and `sync` already writes the JSON.
 - Exit codes: 0 success, 1 at least one file failed or a check found errors, 2 wrong usage or configuration.
 - `--out DIR`, `--config FILE`, `--quiet` work on every command.
 
@@ -327,14 +327,6 @@ Reads only the index. Text: a table with date, sport, duration, distance, averag
 ### 10.5 `fitzones export csv [-o FILE] [--zones FILE] [--sport S] [--since DATE] [--until DATE]`
 
 See section 12. Default file: `<out>/export/activities.csv`; `-o -` writes to standard output. The file is rewritten completely on every run. An activity file that cannot be read is named on standard error and left out; the rest is exported and the exit code is 1.
-
-`--json` prints a report about the written file:
-
-```json
-{"path": "/path/to/data/export/activities.csv", "rows": 120, "failed": []}
-```
-
-`rows` counts activities without the header, `failed` lists the ids that could not be read. `--json` together with `-o -` is refused with exit 2, because the CSV and the report would both go to standard output.
 
 ### 10.6 `fitzones doctor [--rebuild-index]`
 

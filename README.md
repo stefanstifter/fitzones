@@ -58,7 +58,9 @@ jobs = 4
 | `fitzones doctor` | Checks every activity file and that index and files agree. The full check against the schema needs the Python package `jsonschema` in the same environment; without it only the top-level structure is checked. With `--source` it also lists activities whose FIT file is gone. `--rebuild-index` rebuilds `index.json` from the activity files. |
 | `fitzones schema` | Prints the JSON Schema of the activity document. |
 
-Every command accepts `--out DIR`, `--config FILE`, `--quiet` and `--json`. With `--json`, `sync`, `list`, `show`, `doctor` and `export csv` print exactly one JSON value on standard output; for `export csv` that is the path of the written file, the number of rows and the ids of activities that could not be read, so it cannot be combined with `-o -`. `convert` and `schema` produce JSON anyway and ignore the option. Progress and warnings go to standard error. `fitzones COMMAND --help` lists all options.
+`sync` creates the JSON files, so there is no JSON export; `export` turns them into other formats, at present CSV.
+
+Every command accepts `--out DIR`, `--config FILE` and `--quiet`. With `--json`, `sync`, `list`, `show` and `doctor` print exactly one JSON value on standard output instead of text. `convert` and `schema` produce JSON anyway and ignore the option; `export` does not have it. Progress and warnings go to standard error. `fitzones COMMAND --help` lists all options.
 
 Exit codes: `0` success, `1` at least one file failed or a check found problems, `2` wrong usage or configuration.
 

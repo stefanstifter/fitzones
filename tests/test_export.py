@@ -195,36 +195,18 @@ def test_output_to_a_given_file(out, capsys, tmp_path):
     assert len(target.read_text().splitlines()) == 4
 
 
-def test_json_reports_the_file_and_the_number_of_rows(out, capsys, tmp_path):
-    assert main(["export", "csv", "--json"]) == 0
-    captured = capsys.readouterr()
-    target = out / "export" / "activities.csv"
-    assert json.loads(captured.out) == {
-        "path": str(target), "rows": 3, "failed": []}
-    assert captured.err == ""
-    assert len(target.read_text().splitlines()) == 4
-
-    target = tmp_path / "rides.csv"
-    assert main(["export", "csv", "--json", "--sport", "cycling",
-                 "-o", str(target)]) == 0
-    assert json.loads(capsys.readouterr().out) == {
-        "path": str(target), "rows": 2, "failed": []}
-
-
-def test_json_names_activities_that_cannot_be_read(out, capsys):
+def test_an_unreadable_activity_is_named_and_left_out(out, capsys):
     (out / "activities/2026/b-march.json").write_text("{ nope")
-    assert main(["export", "csv", "--json"]) == 1
-    captured = capsys.readouterr()
-    report = json.loads(captured.out)
-    assert report["rows"] == 2 and report["failed"] == ["b-march"]
-    assert "cannot read activities/2026/b-march.json" in captured.err
+    assert main(["export", "csv"]) == 1
+    assert "cannot read activities/2026/b-march.json" in capsys.readouterr().err
+    target = out / "export" / "activities.csv"
+    assert len(target.read_text().splitlines()) == 3
 
 
-def test_json_with_csv_on_standard_output_exits_2(out, capsys):
-    assert main(["export", "csv", "--json", "-o", "-"]) == 2
-    captured = capsys.readouterr()
-    assert captured.out == ""
-    assert "standard output" in captured.err
+def test_export_has_no_json_option(out, capsys):
+    assert main(["export", "csv", "--json"]) == 2
+    assert "--json" in capsys.readouterr().err
+    assert not (out / "export" / "activities.csv").exists()
 
 
 def test_unknown_format_exits_2(out, capsys):
